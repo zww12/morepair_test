@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.so
+*.class
+target/
+*.log
+*.tmp
+models/*.bin   # 如果模型文件很大，排除
+models/*.safetensors
+*.zip
+*.tar.gz
+.idea/
+.vscode/
+models/
+evalrepair-java-res/*/   # 如果这些结果文件夹很大也可排除

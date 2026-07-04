@@ -4,6 +4,7 @@ from pathlib import Path
 from transformers import pipeline
 from transformers import AutoModelForCausalLM, AutoTokenizer, AutoTokenizer
 import re
+import torch
 
 def extract_first_cpp_code(s: str) -> str:
     matches = re.findall(r'```c\+\+(.*?)```', s, re.DOTALL)
@@ -30,11 +31,17 @@ elif sys.argv[1] == 'starchat-baseline':
     model_path = 'starchat-alpha'
 elif sys.argv[1] == 'mistral-baseline':
     model_path = 'Mistral-7B-Instruct-v0.1'
+# else:
+    # model_path = './models/' + sys.argv[1] + '/codellama_merged'
 else:
-    model_path = './models/' + sys.argv[1] + '/codellama_merged'
+    # model_path = './models/output/morepair_7b/codellama_merged'
+    model_path ="./models/output/morepair_7b/codellama_merged"
 
 tokenizer = AutoTokenizer.from_pretrained(model_path)
-model = AutoModelForCausalLM.from_pretrained(model_path, device_map="cuda:0", load_in_8bit=True)
+#model = AutoModelForCausalLM.from_pretrained(model_path, device_map="cuda:0", torch_dtype=torch.float16)
+#  model = AutoModelForCausalLM.from_pretrained(model_path, device_map="cuda:0", load_in_8bit=True)
+model = AutoModelForCausalLM.from_pretrained(model_path, device_map="cuda:0", torch_dtype=torch.float16)
+
 pipe = pipeline("text-generation", model=model, tokenizer=tokenizer)
 
 print('load model success ..', flush=True)
@@ -81,9 +88,15 @@ for file_path in sorted(Path(base_dir).rglob('*.cpp'), reverse=True):
 
     print(content)
 
-    for e in range(10):
+    for e in range(3):
         file_name = os.path.basename(full_path)
         fix_name = os.path.join(fix_dir + str(e) + '/', file_name)
+        # 跳过已存在的文件
+        if os.path.exists(fix_name):
+            print(f'Skip {fix_name}, already exists', flush=True)
+            continue
+        # 增加
+        os.makedirs(os.path.dirname(fix_name), exist_ok=True)
         print(fix_name, flush=True)
         full, res = cal(content, file_name)
         if full == None:

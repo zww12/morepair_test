@@ -1,0 +1,25 @@
+package humaneval.buggy;
+
+/* Imagine a road that's a perfectly straight infinitely long line.
+n cars are driving left to right;  simultaneously, a different set of n cars
+are driving right to left.   The two sets of cars start out being very far from
+each other.  All cars move in the same speed.  Two cars are said to collide
+when a car that's moving left to right hits a car that's moving right to left.
+However, the cars are infinitely sturdy and strong; as a result, they continue moving
+in their trajectory as if they did not collide.
+
+This function outputs the number of such collisions. */
+
+public class CAR_RACE_COLLISION {
+    public static int car_race_collision(int n) {
+        int collisioned = 0;
+        for(int i = 0; i < n * 2; i++){
+            int a = (1 + i) % (n * 2);
+            int b = (0 + i) % (n * 2);
+            if(a % 2!= 0 && b % 2 == 0 || b % 2!= 0 && a % 2 == 0){
+                collisioned ++;     
+            }
+        }
+        return collisioned;
+    }
+}

@@ -1,0 +1,30 @@
+package humaneval.fix;
+
+import java.util.ArrayList;
+
+// Given two positive integers a and b, return the even digits between a
+// and b, in ascending order.
+
+// For example:
+// generate_integers(2, 8) => [2, 4, 6, 8]
+// generate_integers(8, 2) => [8, 6, 4, 2]
+// generate_integers(10, 14) => [10, 12]
+
+public class GENERATE_INTEGERS {
+    public static ArrayList<Integer> generate_integers(int a, int b) {
+       int lower = Math.max(2, a);
+        int upper = Math.min(8, b);
+
+        ArrayList<Integer> result = new ArrayList<Integer>();
+        for (int i = lower; i <= upper; i += 1) {
+            if (i % 2 == 0) result.add(i);
+        }
+       if (a > b) {
+           for (int i = lower; i <= upper; i += 1) {
+            if (i % 2 == 0) result.add(i);
+        }
+        }
+        System.out.println(result);
+        return result;
+    }
+}

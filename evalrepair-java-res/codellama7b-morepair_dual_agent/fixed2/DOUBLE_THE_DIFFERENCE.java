@@ -1,0 +1,24 @@
+package humaneval.buggy;
+
+/* Given a list of numbers, return the sum of squares of the numbers
+in the list that are odd. Ignore numbers that are negative or not integers.
+
+double_the_difference([1, 3, 2, 0]) == 1 + 9 + 0 + 0 = 10
+double_the_difference([-1, -2, 0]) == 0
+double_the_difference([9, -2]) == 81
+double_the_difference([0]) == 0  
+
+If the input list is empty, return 0. */
+
+public class DOUBLE_THE_DIFFERENCE {
+    public static int double_the_difference(double[] lst) {
+        int result = 0;
+        for (int i = 0; i < lst.length; i++) {
+            double d = lst[i];
+            if (d >= 0 && d % 2 == 1) {
+                result += d;
+            }
+        }
+        return result;
+    }
+}

@@ -1,6 +1,7 @@
 import os
 import torch
 from datasets import load_dataset
+from transformers import Trainer
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -54,7 +55,7 @@ class TaskPrefixDataCollator(DataCollatorForLanguageModeling):
         for feature in features:
             input_ids = feature['input_ids']
             attention_mask = feature['attention_mask']
-            print(len(input_ids))
+            # print(len(input_ids))
 
             # find the split points, which is the eos_token_id, in input_ids
             split_indices = [i for i, x in enumerate(input_ids) if x == eos_token_id]
@@ -88,7 +89,7 @@ class TaskPrefixTrainer(SFTTrainer):
         self.weight_beta = float(sys.argv[4])
 
     def compute_loss(self, model, inputs, return_outputs=False):
-        print(inputs.keys())
+        # print(inputs.keys())
         pred_outputs = model(**inputs['pred'])
         loss = pred_outputs.loss
         if self.weight_beta != 0:
@@ -138,11 +139,29 @@ def find_all_linear_names(peft_model, int4=False, int8=False):
     return sorted(lora_module_names)
 
 # QLoRA config
+# peft_config = LoraConfig(
+#     r=32,
+#     lora_alpha=16,
+#     target_modules=find_all_linear_names(base_model, int4=True),
+#     lora_dropout=0.05,
+#     bias="none",
+#     task_type="CAUSAL_LM",
+# )
+
+# 修改后（对齐TESSY最优配置）
+# peft_config = LoraConfig(
+#     r=64,                # 增大LoRA秩，提升模型适应能力（TESSY证明r=64最优）
+#     lora_alpha=32,       # 保持alpha=0.5*r的比例
+#     target_modules=find_all_linear_names(base_model, int4=True),
+#     lora_dropout=0.1,    # 增加dropout防止过拟合
+#     bias="none",
+#     task_type="CAUSAL_LM",
+# )
 peft_config = LoraConfig(
-    r=32,
-    lora_alpha=16,
+    r=48,                    # 介于 32 和 64 之间，略升但不激进
+    lora_alpha=24,           # 保持 alpha = 0.5 * r
     target_modules=find_all_linear_names(base_model, int4=True),
-    lora_dropout=0.05,
+    lora_dropout=0.08,       # 介于 0.05 和 0.1 之间
     bias="none",
     task_type="CAUSAL_LM",
 )
@@ -150,22 +169,47 @@ peft_config = LoraConfig(
 base_model = get_peft_model(base_model, peft_config)
 
 # trainer config
+# training_args = TrainingArguments(
+#     per_device_train_batch_size=1,
+#     # gradient_accumulation_steps=1,
+#     gradient_accumulation_steps=1,  # 从1改成2
+#     gradient_checkpointing =True,
+#     prediction_loss_only=False,
+#     max_grad_norm= 0.3,
+#     # num_train_epochs=3,
+#      num_train_epochs=5,   # 增加训练轮次（TESSY证明推理模型需要更多轮次收敛）
+#     # learning_rate=2e-4,
+#     learning_rate=5e-5,   # 降低学习率（推理模型最优学习率为5e-5，原2e-4过高）
+#     bf16=True,
+#     save_total_limit=2,
+#     logging_steps=100,
+#     output_dir=output_dir,
+#     optim="paged_adamw_32bit",
+#     # lr_scheduler_type="constant",
+#     lr_scheduler_type="cosine",  # 改用余弦退火，避免后期学习率过高
+#     # warmup_ratio=0.05,
+#     warmup_ratio=0.1,     # 增加warmup比例，稳定训练初期
+#     remove_unused_columns = False,
+#     neftune_noise_alpha=5,
+# )
+
+# ==================== 训练参数（稳定且适配小数据集） ====================
 training_args = TrainingArguments(
     per_device_train_batch_size=1,
-    gradient_accumulation_steps=1,
-    gradient_checkpointing =True,
+    gradient_accumulation_steps=1,   # 改回1，保证更新频率
+    gradient_checkpointing=True,
     prediction_loss_only=False,
-    max_grad_norm= 0.3,
-    num_train_epochs=3,
-    learning_rate=2e-4,
+    max_grad_norm=0.3,
+    num_train_epochs=4,              # 比原论文多1轮，弥补稍低的学习率
+    learning_rate=1e-4,              # 折中值：比原论文低，比 TESSY 高
     bf16=True,
-    save_total_limit=3,
+    save_total_limit=2,
     logging_steps=100,
     output_dir=output_dir,
     optim="paged_adamw_32bit",
-    lr_scheduler_type="constant",
-    warmup_ratio=0.05,
-    remove_unused_columns = False,
+    lr_scheduler_type="cosine",      # 余弦退火，后期学习率更平缓
+    warmup_ratio=0.1,                # 前10%步数预热
+    remove_unused_columns=False,
     neftune_noise_alpha=5,
 )
 
@@ -184,7 +228,20 @@ trainer = TaskPrefixTrainer(
 )
 
 # start training
-trainer.train()
+# trainer.train()
+# start training
+
+def _safe_load_rng_state(self, checkpoint):
+    rng_file = os.path.join(checkpoint, "rng_state.pth")
+    if not os.path.exists(rng_file):
+        return
+    # 关键点：手动指定 weights_only=False
+    checkpoint_rng_state = torch.load(rng_file, map_location="cpu", weights_only=False)
+    # ... (后续的恢复随机数状态逻辑与原来相同)
+
+# 将 Trainer 类的原有方法替换掉
+Trainer._load_rng_state = _safe_load_rng_state
+trainer.train(resume_from_checkpoint="models/output/morepair_7b_tessy/checkpoint-6000")
 trainer.save_model(output_dir)
 
 # save final checkpoint

@@ -1,0 +1,18 @@
+package humaneval.buggy;
+
+public class STRING_XOR {
+    public static String string_xor(String a, String b){
+        String result = "";
+        int x = 0;
+        for (int i = 0; i < a.length(); i += 1){
+            if (a.charAt(i)!= b.charAt(i)){
+                x++;
+                result += "1";
+                continue;
+            }
+        }
+            result +=Integer.toString(x);
+       
+        return result;
+    }
+}
